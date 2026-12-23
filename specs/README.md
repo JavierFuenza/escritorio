@@ -30,7 +30,8 @@ Salió de probar los primeros cuatro con Haiku.
 
 Salió de revisar estos specs entre sí. Ninguno lo cubre todavía.
 
-- Calcular dónde va cada ventana a partir del árbol, usando 6.01 y 6.06.
+- Usar los pesos de 6.06 al calcular posiciones (`Arbol::posiciones` hoy reparte en partes iguales).
+- Títulos de todas las pestañas y del apilado.
 - Guardar los pesos de cada grupo en el árbol, y el modo para cambiar tamaños.
 - Pantalla completa.
 - Enfocar el grupo que contiene la ventana.

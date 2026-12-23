@@ -5,3 +5,10 @@ version = 3
 [[package]]
 name = "arbol"
 version = "0.1.0"
+dependencies = [
+ "reparto",
+]
+
+[[package]]
+name = "reparto"
+version = "0.1.0"
