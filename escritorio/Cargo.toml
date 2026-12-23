@@ -1,0 +1,13 @@
+[package]
+name = "escritorio"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+
+[dependencies]
+arbol = { version = "0.1.0", path = "../arbol" }
+config = { version = "0.1.0", path = "../config" }
+drm = "0.14"
+font8x8 = "0.3.1"
+libc = "0.2.192"
+rapida = { version = "0.1.0", path = "../rapida" }

@@ -1,5 +1,8 @@
 //! Árbol de ventanas: grupos con modo y, en las hojas, ventanas.
 
+use reparto::{repartir, Direccion};
+pub use reparto::Rect;
+
 pub type Id = u32;
 
 /// Máximo de ventanas que caben en un árbol.
@@ -92,6 +95,13 @@ impl Nodo {
 }
 
 impl Nodo {
+    fn posiciones(&self, area: Rect, espacio: u32, titulo: u32, foco: Option<Id>, out: &mut Vec<(Id, Rect)>) {
+        match self {
+            Nodo::Ventana(id) => out.push((*id, area)),
+            Nodo::Grupo(g) => g.posiciones(area, espacio, titulo, foco, out),
+        }
+    }
+
     fn visibles(&self, foco: Option<Id>, out: &mut Vec<Id>) {
         match self {
             Nodo::Ventana(id) => out.push(*id),
@@ -153,6 +163,30 @@ impl Grupo {
                     h.visibles(foco, out);
                 }
             }
+        }
+    }
+
+    fn posiciones(&self, area: Rect, espacio: u32, titulo: u32, foco: Option<Id>, out: &mut Vec<(Id, Rect)>) {
+        let dir = match self.modo {
+            Modo::Horizontal => Direccion::Horizontal,
+            Modo::Vertical => Direccion::Vertical,
+            Modo::Pestanas | Modo::Apilado => {
+                let con_foco = self.hijos.iter().find(|h| foco.is_some_and(|f| h.ids().contains(&f)));
+                if let Some(h) = con_foco.or(self.hijos.first()) {
+                    let franja = titulo.min(area.alto);
+                    let dentro = Rect { y: area.y.saturating_add(franja), alto: area.alto - franja, ..area };
+                    h.posiciones(dentro, espacio, titulo, foco, out);
+                }
+                return;
+            }
+        };
+        let n = u32::try_from(self.hijos.len()).unwrap_or(u32::MAX);
+        // Si no caben, no se muestra ninguna de este grupo.
+        let Some(partes) = repartir(area, n, dir, espacio) else {
+            return;
+        };
+        for (h, parte) in self.hijos.iter().zip(partes) {
+            h.posiciones(parte, espacio, titulo, foco, out);
         }
     }
 
@@ -405,6 +439,15 @@ impl Arbol {
     pub fn visibles(&self) -> Vec<Id> {
         let mut out = Vec::new();
         self.raiz.visibles(self.foco, &mut out);
+        out
+    }
+
+    /// Dónde va cada ventana que se ve, dentro de `area`, dejando `espacio`
+    /// píxeles entre ventanas. En pestañas y apilado, la franja de títulos ocupa
+    /// `titulo` píxeles arriba del grupo.
+    pub fn posiciones(&self, area: Rect, espacio: u32, titulo: u32) -> Vec<(Id, Rect)> {
+        let mut out = Vec::new();
+        self.raiz.posiciones(area, espacio, titulo, self.foco, &mut out);
         out
     }
 
