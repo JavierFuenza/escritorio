@@ -1,6 +1,16 @@
 # escritorio
 
-Primer escritorio que se puede abrir. Las ventanas son de prueba, sin terminal.
+El escritorio, con una terminal (`../terminal`) en cada ventana.
+
+| Teclas | Qué hacen |
+|---|---|
+| Mod+Intro | Abre una terminal |
+| Mayús+RePág y Mayús+AvPág | Recorren el historial |
+| Ctrl+Mayús+V | Pega |
+| Ctrl más y Ctrl menos | Cambian el tamaño de la letra |
+
+El teclado es latinoamericano; con `murta.teclado=us` en la línea del kernel,
+estadounidense.
 
 Necesita DRM/KMS (`/dev/dri/card0`) y permiso para leer `/dev/input`.
 

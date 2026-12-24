@@ -15,6 +15,9 @@ pub struct Modelo {
     pub salir: bool,
     /// Mensaje corto para la barra.
     pub aviso: String,
+    /// Ventanas recién abiertas y cerradas, para crear y soltar sus programas.
+    pub nuevas: Vec<u32>,
+    pub cerradas: Vec<u32>,
     siguiente: u32,
     ancho: u32,
     alto: u32,
@@ -29,6 +32,8 @@ impl Modelo {
             completa: false,
             salir: false,
             aviso: String::new(),
+            nuevas: Vec::new(),
+            cerradas: Vec::new(),
             siguiente: 1,
             ancho,
             alto,
@@ -97,14 +102,37 @@ impl Modelo {
         if self.config.pestanas && self.escritorios.arbol().ventanas().len() == 1 {
             self.escritorios.arbol().cambiar_modo(Modo::Pestanas);
         }
+        self.nuevas.push(id);
         self.siguiente = self.siguiente.wrapping_add(1);
     }
 
     fn cerrar(&mut self) {
         if let Some(id) = self.rapida.visible_id() {
             self.rapida.cerrada(id);
+            self.cerradas.push(id);
         } else if let Some(id) = self.escritorios.arbol().foco() {
             self.escritorios.arbol().quitar(id);
+            self.cerradas.push(id);
+        }
+    }
+
+    /// El programa de la ventana `id` terminó: se quita de donde esté.
+    pub fn terminada(&mut self, id: u32) {
+        self.rapida.cerrada(id);
+        let actual = self.escritorios.actual();
+        for n in self.escritorios.ocupados() {
+            self.escritorios.ir(n);
+            self.escritorios.arbol().quitar(id);
+        }
+        self.escritorios.ir(actual);
+        self.cerradas.push(id);
+    }
+
+    /// La ventana que recibe lo que se escribe.
+    pub fn activa(&mut self) -> Option<u32> {
+        match self.rapida.visible_id() {
+            Some(id) => Some(id),
+            None => self.escritorios.arbol().foco(),
         }
     }
 

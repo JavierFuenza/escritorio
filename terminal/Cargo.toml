@@ -1,0 +1,12 @@
+[package]
+name = "terminal"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+
+[dependencies]
+alacritty_terminal = "0.25"
+fontdue = "=0.9.3"
+libc = "0.2"
+# alacritty_terminal 0.25 necesita esta función activa para compilar con Rust 1.82.
+rustix = { version = "0.38", features = ["std"] }

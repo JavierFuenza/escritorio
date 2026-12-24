@@ -1,6 +1,19 @@
 use escritorio::modelo::Modelo;
-use escritorio::pintura::{dibujar, Lienzo};
-use escritorio::teclas::Teclas;
+use escritorio::pintura::{dibujar, Contenido, Lienzo};
+use escritorio::teclas::{Distribucion, Teclas};
+use terminal::entrada::Tecla;
+use terminal::letra::{Letra, TAMANO};
+use terminal::pintura::Zona;
+
+struct Vacio;
+
+impl Contenido for Vacio {
+    fn pintar(&mut self, _: u32, _: &mut Lienzo, _: Zona, _: &mut Letra, _: bool) {}
+}
+
+fn pintar(l: &mut Lienzo, m: &mut Modelo) {
+    dibujar(l, m, &mut Letra::nueva(TAMANO), &mut Vacio, "12:00");
+}
 
 fn modelo() -> Modelo {
     let (config, avisos) = config::leer(include_str!("../../config/por_defecto.conf")).unwrap();
@@ -32,7 +45,7 @@ fn todos_los_atajos_por_defecto_se_pueden_escribir_o_avisan() {
         m.atajo("Mod4+Return");
         assert!(m.atajo(&tecla), "{tecla}");
         let mut lienzo = Lienzo::nuevo(1024, 600);
-        dibujar(&mut lienzo, &mut m, "12:00");
+        pintar(&mut lienzo, &mut m);
     }
 }
 
@@ -56,7 +69,46 @@ fn con_muchas_ventanas_y_pantallas_raras_no_falla() {
         for _ in 0..30 {
             m.atajo("Mod4+Return");
             m.atajo("Mod4+v");
-            dibujar(&mut lienzo, &mut m, "12:00");
+            pintar(&mut lienzo, &mut m);
         }
     }
+}
+
+fn escrito(t: &mut Teclas, codigos: &[u16]) -> String {
+    codigos
+        .iter()
+        .flat_map(|&c| t.escribir(c))
+        .filter_map(|(tecla, _)| match tecla {
+            Tecla::Letra(c) => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn escribe_en_latinoamericano_y_en_estadounidense() {
+    let mut t = Teclas::default();
+    // m, a, ñ, a, tilde + n (no se juntan), tilde + o.
+    assert_eq!(escrito(&mut t, &[50, 30, 39, 30, 26, 49, 26, 24]), "mañ" .to_owned() + "a´nó");
+    t.evento(42, 1);
+    assert_eq!(escrito(&mut t, &[2, 3, 8]), "!\"/");
+    t.evento(42, 0);
+    t.evento(100, 1);
+    assert_eq!(escrito(&mut t, &[16]), "@");
+    t.evento(100, 0);
+    t.distribucion = Distribucion::Estadounidense;
+    assert_eq!(escrito(&mut t, &[26, 27, 39, 53]), "[];/");
+}
+
+#[test]
+fn una_ventana_que_termina_en_otro_escritorio_se_quita() {
+    let mut m = modelo();
+    m.atajo("Mod4+Return");
+    m.atajo("Mod4+2");
+    m.terminada(1);
+    assert_eq!(m.escritorios.actual(), 2);
+    m.atajo("Mod4+0");
+    m.atajo("Mod4+1");
+    assert_eq!(m.cerradas, [1]);
+    assert!(m.escritorios.ocupados().iter().all(|&n| n == 1));
 }
