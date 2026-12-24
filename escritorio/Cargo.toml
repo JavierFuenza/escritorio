@@ -8,6 +8,8 @@ rust-version = "1.82"
 arbol = { version = "0.1.0", path = "../arbol" }
 config = { version = "0.1.0", path = "../config" }
 drm = "0.14"
-font8x8 = "0.3.1"
 libc = "0.2.192"
 rapida = { version = "0.1.0", path = "../rapida" }
+# alacritty_terminal 0.25 necesita esta función activa para compilar con Rust 1.82.
+rustix = { version = "0.38", features = ["std"] }
+terminal = { version = "0.1.0", path = "../terminal" }

@@ -1,6 +1,7 @@
 //! Programa del escritorio: dibuja con DRM/KMS y lee el teclado de /dev/input.
 
 mod pantalla;
+mod ventanas;
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -9,14 +10,22 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use escritorio::modelo::Modelo;
 use escritorio::pintura::{dibujar, Lienzo};
-use escritorio::teclas::Teclas;
+use escritorio::teclas::{Distribucion, Teclas};
+use terminal::letra::{Letra, TAMANO};
+use ventanas::Ventanas;
 
 const POR_DEFECTO: &str = include_str!("../../config/por_defecto.conf");
 const EV_KEY: u16 = 1;
 
 /// Si corre como primer programa del equipo virtual, monta lo que necesita.
 fn preparar_como_init() {
-    for (tipo, donde) in [(c"devtmpfs", c"/dev"), (c"proc", c"/proc")] {
+    for (tipo, donde) in [
+        (c"devtmpfs", c"/dev"),
+        (c"proc", c"/proc"),
+        (c"sysfs", c"/sys"),
+        (c"devpts", c"/dev/pts"),
+        (c"tmpfs", c"/tmp"),
+    ] {
         // SAFETY: cadenas terminadas en cero y sin datos extra.
         unsafe {
             libc::mkdir(donde.as_ptr(), 0o755);
@@ -67,6 +76,12 @@ fn leer_teclas(f: &mut File) -> Vec<(u16, i32)> {
         .collect()
 }
 
+/// El entorno que un primer programa no recibe de nadie.
+fn entorno_de_init() {
+    std::env::set_var("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
+    std::env::set_var("HOME", "/root");
+}
+
 fn correr() -> io::Result<()> {
     let linea = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
     let ruta = std::env::args().nth(1);
@@ -92,6 +107,11 @@ fn correr() -> io::Result<()> {
     let mut lienzo = Lienzo::nuevo(ancho, alto);
     let mut teclas = Teclas::default();
     teclas.alt_como_mod = linea.split_whitespace().any(|p| p == "murta.mod=alt");
+    if linea.split_whitespace().any(|p| p == "murta.teclado=us") {
+        teclas.distribucion = Distribucion::Estadounidense;
+    }
+    let mut letra = Letra::nueva(TAMANO);
+    let mut ventanas = Ventanas::default();
     let mut entradas = teclados();
     if entradas.is_empty() {
         return Err(io::Error::other("no hay teclado que se pueda leer"));
@@ -100,9 +120,10 @@ fn correr() -> io::Result<()> {
     let mut pintar = true;
     let mut ultima_hora = String::new();
     while !modelo.salir {
+        pintar |= ventanas.sincronizar(&mut modelo, &letra);
         let ahora = hora();
         if pintar || ahora != ultima_hora {
-            dibujar(&mut lienzo, &mut modelo, &ahora);
+            dibujar(&mut lienzo, &mut modelo, &mut letra, &mut ventanas, &ahora);
             pantalla.mostrar(&lienzo)?;
             ultima_hora = ahora;
             pintar = false;
@@ -110,8 +131,9 @@ fn correr() -> io::Result<()> {
         let mut espera: Vec<libc::pollfd> = entradas
             .iter()
             .map(|f| libc::pollfd { fd: f.as_raw_fd(), events: libc::POLLIN, revents: 0 })
+            .chain(ventanas.esperas())
             .collect();
-        // Despierta con una tecla o cada segundo, para la hora.
+        // Despierta con una tecla, con texto nuevo o cada segundo, para la hora.
         // SAFETY: `espera` es un arreglo válido del largo indicado.
         unsafe { libc::poll(espera.as_mut_ptr(), espera.len() as libc::nfds_t, 1000) };
         for (f, p) in entradas.iter_mut().zip(&espera) {
@@ -119,11 +141,34 @@ fn correr() -> io::Result<()> {
                 continue;
             }
             for (codigo, valor) in leer_teclas(f) {
-                if let Some(combinacion) = teclas.evento(codigo, valor) {
-                    pintar |= modelo.atajo(&combinacion);
+                let combinacion = teclas.evento(codigo, valor);
+                if valor == 0 {
+                    continue;
                 }
+                if let Some(c) = &combinacion {
+                    if modelo.atajo(c) {
+                        pintar = true;
+                        continue;
+                    }
+                    match c.as_str() {
+                        _ if c.starts_with("Mod4+") && !teclas.alt_como_mod => {}
+                        "Ctrl+plus" => letra = Letra::nueva(letra.tamano + 1),
+                        "Ctrl+minus" => letra = Letra::nueva(letra.tamano - 1),
+                        "Ctrl+Shift+v" => ventanas.pegar(&mut modelo),
+                        "Shift+Prior" => ventanas.historial(&mut modelo, true),
+                        "Shift+Next" => ventanas.historial(&mut modelo, false),
+                        _ => ventanas.teclear(&mut modelo, teclas.escribir(codigo)),
+                    }
+                } else {
+                    ventanas.teclear(&mut modelo, teclas.escribir(codigo));
+                }
+                pintar = true;
             }
         }
+        pintar |= ventanas.leer(&mut modelo);
+        // Recoge los procesos terminados (como primer programa, también los ajenos).
+        // SAFETY: `waitpid` admite un puntero nulo.
+        while unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } > 0 {}
     }
     Ok(())
 }
@@ -132,6 +177,7 @@ fn main() {
     let es_init = std::process::id() == 1;
     if es_init {
         preparar_como_init();
+        entorno_de_init();
     }
     let resultado = correr();
     if let Err(e) = &resultado {

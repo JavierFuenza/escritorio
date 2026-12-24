@@ -32,6 +32,7 @@ Salió de revisar estos specs entre sí. Ninguno lo cubre todavía.
 
 - Usar los pesos de 6.06 al calcular posiciones (`Arbol::posiciones` hoy reparte en partes iguales).
 - Títulos de todas las pestañas y del apilado.
+- Terminal: selección y copiado, búsqueda en el historial, contraseña al encender y barra completa (la maqueta se aprueba antes).
 - Guardar los pesos de cada grupo en el árbol, y el modo para cambiar tamaños.
 - Pantalla completa.
 - Enfocar el grupo que contiene la ventana.
