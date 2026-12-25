@@ -7,6 +7,8 @@ El escritorio, con una terminal (`../terminal`) en cada ventana.
 | Mod+Intro | Abre una terminal |
 | Mayús+RePág y Mayús+AvPág | Recorren el historial |
 | Ctrl+Mayús+V | Pega |
+| Ctrl+Mayús+Espacio | Modo copiar: flechas mueven, v marca, Intro copia, Esc sale |
+| Ctrl+Mayús+F | Busca en el historial: Intro sigue hacia atrás, Tab pasa a copiar |
 | Ctrl más y Ctrl menos | Cambian el tamaño de la letra |
 
 El teclado es latinoamericano; con `murta.teclado=us` en la línea del kernel,

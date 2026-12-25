@@ -178,9 +178,17 @@ impl Terminal {
         let contenido = self.term.renderable_content();
         let corrido = contenido.display_offset as i32;
         let cursor = contenido.cursor;
-        let ver_cursor = contenido.mode.contains(TermMode::SHOW_CURSOR)
-            && cursor.shape != CursorShape::Hidden
-            && corrido == 0;
+        // En modo copiar el cursor es el de la persona y siempre se ve.
+        let copiando = contenido.mode.contains(TermMode::VI);
+        let ver_cursor = copiando
+            || (contenido.mode.contains(TermMode::SHOW_CURSOR)
+                && cursor.shape != CursorShape::Hidden
+                && corrido == 0);
+        let forma = if copiando {
+            CursorShape::Block
+        } else {
+            cursor.shape
+        };
         for celda in contenido.display_iter {
             let f = celda.cell.flags;
             if f.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
@@ -211,8 +219,14 @@ impl Terminal {
             if f.contains(Flags::INVERSE) {
                 std::mem::swap(&mut frente, &mut fondo);
             }
+            if contenido
+                .selection
+                .is_some_and(|s| s.contains(celda.point))
+            {
+                std::mem::swap(&mut frente, &mut fondo);
+            }
             let bajo_cursor = ver_cursor && celda.point == cursor.point;
-            if bajo_cursor && con_foco && cursor.shape == CursorShape::Block {
+            if bajo_cursor && con_foco && forma == CursorShape::Block {
                 fondo = tema.resolver(Color::Named(NamedColor::Cursor), contenido.colors);
                 frente = tema.fondo;
             }
@@ -238,9 +252,9 @@ impl Terminal {
                     imagen.rellenar(x, y + h - 1, w, 1, cc);
                     imagen.rellenar(x, y, 1, h, cc);
                     imagen.rellenar(x + w - 1, y, 1, h, cc);
-                } else if cursor.shape == CursorShape::Beam {
+                } else if forma == CursorShape::Beam {
                     imagen.rellenar(x, y, 2, h, cc);
-                } else if cursor.shape == CursorShape::Underline {
+                } else if forma == CursorShape::Underline {
                     imagen.rellenar(x, y + h - 2, w, 2, cc);
                 }
             }
