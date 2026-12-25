@@ -123,7 +123,13 @@ fn correr() -> io::Result<()> {
         pintar |= ventanas.sincronizar(&mut modelo, &letra);
         let ahora = hora();
         if pintar || ahora != ultima_hora {
+            // El aviso del modo copiar ocupa la barra solo mientras dura.
+            let aviso = modelo.aviso.clone();
+            if let Some(estado) = ventanas.estado(&mut modelo) {
+                modelo.aviso = estado;
+            }
             dibujar(&mut lienzo, &mut modelo, &mut letra, &mut ventanas, &ahora);
+            modelo.aviso = aviso;
             pantalla.mostrar(&lienzo)?;
             ultima_hora = ahora;
             pintar = false;
@@ -155,6 +161,8 @@ fn correr() -> io::Result<()> {
                         "Ctrl+plus" => letra = Letra::nueva(letra.tamano + 1),
                         "Ctrl+minus" => letra = Letra::nueva(letra.tamano - 1),
                         "Ctrl+Shift+v" => ventanas.pegar(&mut modelo),
+                        "Ctrl+Shift+space" => ventanas.copiar(&mut modelo),
+                        "Ctrl+Shift+f" => ventanas.buscar(&mut modelo),
                         "Shift+Prior" => ventanas.historial(&mut modelo, true),
                         "Shift+Next" => ventanas.historial(&mut modelo, false),
                         _ => ventanas.teclear(&mut modelo, teclas.escribir(codigo)),

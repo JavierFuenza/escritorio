@@ -118,12 +118,38 @@ impl Ventanas {
     }
 
     pub fn teclear(&mut self, m: &mut Modelo, teclas: Vec<(entrada::Tecla, entrada::Modificadores)>) {
+        let mut copiado = None;
         if let Some(t) = self.activa(m) {
             for (tecla, mods) in teclas {
-                let datos = entrada::bytes(tecla, mods, t.modo());
-                t.teclear(&datos);
+                if t.copiando() {
+                    copiado = t.tecla_copia(tecla, mods).or(copiado);
+                } else {
+                    let datos = entrada::bytes(tecla, mods, t.modo());
+                    t.teclear(&datos);
+                }
             }
         }
+        if let Some(s) = copiado {
+            self.portapapeles = s;
+            m.aviso = "copiado".into();
+        }
+    }
+
+    pub fn copiar(&mut self, m: &mut Modelo) {
+        if let Some(t) = self.activa(m) {
+            t.abrir_copia();
+        }
+    }
+
+    pub fn buscar(&mut self, m: &mut Modelo) {
+        if let Some(t) = self.activa(m) {
+            t.abrir_busqueda();
+        }
+    }
+
+    /// El modo copiar de la ventana activa, para la barra.
+    pub fn estado(&mut self, m: &mut Modelo) -> Option<String> {
+        self.activa(m).and_then(|t| t.estado_copia())
     }
 
     pub fn pegar(&mut self, m: &mut Modelo) {

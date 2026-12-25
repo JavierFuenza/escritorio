@@ -83,3 +83,75 @@ fn pinta_sin_salirse_de_su_zona() {
         assert_eq!(*p != 1, dentro, "punto {x},{y}");
     }
 }
+
+/// Una terminal sin programa que escriba, con `lineas` ya en pantalla.
+fn con_texto(lineas: &str, columnas: u16, filas: u16) -> Terminal {
+    let mut t = Terminal::nueva(sh("true"), columnas, filas).unwrap();
+    hasta_el_final(&mut t);
+    t.procesar(lineas.replace('\n', "\r\n").as_bytes());
+    t
+}
+
+fn teclas(t: &mut Terminal, texto: &str) -> Option<String> {
+    texto
+        .chars()
+        .filter_map(|c| {
+            let tecla = match c {
+                '\n' => Tecla::Intro,
+                '\t' => Tecla::Tabulador,
+                '\x1b' => Tecla::Escape,
+                c => Tecla::Letra(c),
+            };
+            t.tecla_copia(tecla, Modificadores::default())
+        })
+        .last()
+}
+
+#[test]
+fn marca_y_copia_con_el_teclado() {
+    let mut t = con_texto("uno dos\ntres ñandú", 40, 5);
+    t.abrir_copia();
+    // Sube una línea, va al principio y marca hasta el final de la palabra.
+    assert_eq!(teclas(&mut t, "k0vll\n"), Some("uno".into()));
+    assert!(!t.copiando());
+    t.abrir_copia();
+    assert_eq!(teclas(&mut t, "Vy"), Some("tres ñandú\n".into()));
+}
+
+#[test]
+fn busca_en_el_historial_y_copia_lo_hallado() {
+    let mut lineas = (0..10_000)
+        .map(|i| format!("línea {i}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    lineas.insert_str(0, "Aguja (1.0) vieja\nAguja (1.0) nueva\n");
+    let mut t = con_texto(&lineas, 40, 5);
+    t.abrir_busqueda();
+    let antes = Instant::now();
+    teclas(&mut t, "aguja (1.0)");
+    let demora = antes.elapsed();
+    assert!(t.texto().contains("nueva"), "{}", t.texto());
+    teclas(&mut t, "\n");
+    assert!(t.texto().starts_with("Aguja (1.0) vieja"), "{}", t.texto());
+    assert_eq!(teclas(&mut t, "\t\n"), Some("Aguja (1.0)".into()));
+    assert!(!t.copiando());
+    eprintln!("búsqueda, 11 letras sobre 10.000 líneas: {demora:?}");
+}
+
+#[test]
+fn despues_de_buscar_v_marca_desde_lo_hallado() {
+    let mut t = con_texto("murta chilena", 40, 5);
+    t.abrir_busqueda();
+    teclas(&mut t, "chi\t");
+    assert_eq!(teclas(&mut t, "vllllll\n"), Some("chilena".into()));
+}
+
+#[test]
+fn lo_que_no_esta_se_avisa_y_escape_cierra() {
+    let mut t = con_texto("hola", 40, 5);
+    t.abrir_busqueda();
+    teclas(&mut t, "chao");
+    assert!(t.estado_copia().unwrap().contains("no está"));
+    teclas(&mut t, "\x1b");
+    assert_eq!(t.estado_copia(), None);
+}

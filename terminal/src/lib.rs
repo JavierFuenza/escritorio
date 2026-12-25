@@ -2,6 +2,7 @@
 //! La interpretación de las secuencias es de `alacritty_terminal`; aquí se
 //! conectan el proceso, el teclado y el dibujo.
 
+mod copiar;
 pub mod entrada;
 pub mod letra;
 pub mod pintura;
@@ -61,6 +62,9 @@ pub struct Terminal {
     maestro: File,
     hijo: std::process::Child,
     tamano: Tamano,
+    busqueda: Option<copiar::Busqueda>,
+    /// Tipo de marca que la persona empezó con `v` o `V`.
+    marca: Option<alacritty_terminal::selection::SelectionType>,
     /// Lo que todavía no cabe en la pseudoterminal.
     pendiente: Vec<u8>,
 }
@@ -85,6 +89,8 @@ impl Terminal {
             maestro,
             hijo,
             tamano,
+            busqueda: None,
+            marca: None,
             pendiente: Vec::new(),
         })
     }

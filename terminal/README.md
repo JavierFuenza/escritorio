@@ -7,6 +7,7 @@ dibujo. La interpretación de las secuencias es de `alacritty_terminal`.
 - `TERM=xterm-256color`, para que otros equipos la reconozcan.
 - Protocolo de teclado de kitty cuando el programa lo pide (Mayús+Intro).
 - Los programas pueden copiar al portapapeles (OSC 52).
+- Con el teclado: modo copiar y búsqueda en el historial.
 
-Falta: seleccionar y copiar con teclado o panel táctil, buscar en el historial,
+Falta: seleccionar con el panel táctil,
 imágenes, abrir enlaces, íconos y redibujar solo lo que cambia.
