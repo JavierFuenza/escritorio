@@ -1,3 +1,5 @@
+use escritorio::barra::Reloj;
+use escritorio::estado::Estado;
 use escritorio::modelo::Modelo;
 use escritorio::pintura::{dibujar, Contenido, Lienzo};
 use escritorio::teclas::{Distribucion, Teclas};
@@ -12,7 +14,12 @@ impl Contenido for Vacio {
 }
 
 fn pintar(l: &mut Lienzo, m: &mut Modelo) {
-    dibujar(l, m, &mut Letra::nueva(TAMANO), &mut Vacio, "12:00");
+    let reloj = Reloj {
+        fecha: "vie 25 dic".into(),
+        hora: "12:00".into(),
+    };
+    let mut letra = Letra::nueva(TAMANO);
+    dibujar(l, m, &mut letra, &mut Vacio, &Estado::default(), &reloj);
 }
 
 fn modelo() -> Modelo {

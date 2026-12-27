@@ -7,15 +7,50 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
+use std::time::{Duration, Instant};
 
+use escritorio::barra::Reloj;
+use escritorio::bloqueo::{self, Bloqueo};
+use escritorio::estado;
 use escritorio::modelo::Modelo;
 use escritorio::pintura::{dibujar, Lienzo};
+use escritorio::portada::{self, Portada};
 use escritorio::teclas::{Distribucion, Teclas};
 use terminal::letra::{Letra, TAMANO};
 use ventanas::Ventanas;
 
 const POR_DEFECTO: &str = include_str!("../../config/por_defecto.conf");
 const EV_KEY: u16 = 1;
+const EVIOCGRAB: u32 = 0x4004_4590;
+/// El resumen de la contraseña. Sin este archivo no se pide.
+const CLAVE: &str = "/etc/murta/clave";
+
+/// `None` si no hay contraseña puesta. Si el archivo está pero no se puede
+/// leer, la pantalla queda cerrada.
+fn bloqueo() -> Option<Bloqueo> {
+    match std::fs::read_to_string(CLAVE) {
+        Ok(resumen) => Some(Bloqueo::nuevo(&resumen)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(_) => Some(Bloqueo::nuevo("")),
+    }
+}
+
+/// `escritorio --clave`: lee una contraseña y escribe el resumen para `CLAVE`.
+fn crear_clave() -> io::Result<()> {
+    let mut linea = String::new();
+    io::stdin().read_line(&mut linea)?;
+    let clave = linea.trim_end_matches(['\r', '\n']);
+    if clave.is_empty() {
+        return Err(io::Error::other("la contraseña no puede estar vacía"));
+    }
+    let mut sal = [0u8; 16];
+    File::open("/dev/urandom")?.read_exact(&mut sal)?;
+    let resumen = bloqueo::resumir(clave.as_bytes(), &sal)
+        .ok_or_else(|| io::Error::other("no se pudo resumir la contraseña"))?;
+    println!("{resumen}");
+    Ok(())
+}
 
 /// Si corre como primer programa del equipo virtual, monta lo que necesita.
 fn preparar_como_init() {
@@ -34,24 +69,39 @@ fn preparar_como_init() {
     }
 }
 
-fn hora() -> String {
+const DIAS: [&str; 7] = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MESES: [&str; 12] = [
+    "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+];
+
+fn reloj() -> Reloj {
     // SAFETY: `time` acepta un puntero nulo y `localtime_r` escribe en `partes`.
     unsafe {
         let ahora = libc::time(std::ptr::null_mut());
         let mut partes: libc::tm = std::mem::zeroed();
         libc::localtime_r(&ahora, &mut partes);
-        format!("{:02}:{:02}", partes.tm_hour, partes.tm_min)
+        let dia = DIAS.get(partes.tm_wday as usize).unwrap_or(&"");
+        let mes = MESES.get(partes.tm_mon as usize).unwrap_or(&"");
+        Reloj {
+            fecha: format!("{dia} {} {mes}", partes.tm_mday),
+            hora: format!("{:02}:{:02}", partes.tm_hour, partes.tm_min),
+        }
     }
 }
 
 fn teclados() -> Vec<File> {
     (0..32)
         .filter_map(|i| {
-            std::fs::OpenOptions::new()
+            let f = std::fs::OpenOptions::new()
                 .read(true)
                 .custom_flags(libc::O_NONBLOCK)
                 .open(format!("/dev/input/event{i}"))
-                .ok()
+                .ok()?;
+            // Las teclas son solo del escritorio: que la consola de texto no
+            // reciba también la contraseña.
+            // SAFETY: `EVIOCGRAB` recibe un entero.
+            unsafe { libc::ioctl(f.as_raw_fd(), EVIOCGRAB as _, 1) };
+            Some(f)
         })
         .collect()
 }
@@ -112,6 +162,7 @@ fn correr() -> io::Result<()> {
     }
     let mut letra = Letra::nueva(TAMANO);
     let mut ventanas = Ventanas::default();
+    let mut cerrado = bloqueo();
     let mut entradas = teclados();
     if entradas.is_empty() {
         return Err(io::Error::other("no hay teclado que se pueda leer"));
@@ -119,19 +170,50 @@ fn correr() -> io::Result<()> {
 
     let mut pintar = true;
     let mut ultima_hora = String::new();
+    let mut estado = estado::leer(Path::new("/"));
+    let mut visto = Instant::now();
+    let mut mostraba_error = false;
     while !modelo.salir {
         pintar |= ventanas.sincronizar(&mut modelo, &letra);
-        let ahora = hora();
-        if pintar || ahora != ultima_hora {
-            // El aviso del modo copiar ocupa la barra solo mientras dura.
-            let aviso = modelo.aviso.clone();
-            if let Some(estado) = ventanas.estado(&mut modelo) {
-                modelo.aviso = estado;
+        let ahora = reloj();
+        // Batería, red y servidor se miran una vez por segundo.
+        if visto.elapsed() >= Duration::from_secs(1) {
+            visto = Instant::now();
+            let nuevo = estado::leer(Path::new("/"));
+            pintar |= nuevo != estado;
+            estado = nuevo;
+        }
+        let error = cerrado
+            .as_ref()
+            .is_some_and(|b| b.esperando(Instant::now()));
+        pintar |= error != mostraba_error;
+        mostraba_error = error;
+        if pintar || ahora.hora != ultima_hora {
+            if let Some(b) = &cerrado {
+                let p = Portada {
+                    largo: b.largo(),
+                    error,
+                    mayusculas: teclas.bloqueo_de_mayusculas(),
+                };
+                portada::dibujar(&mut lienzo, &mut letra, &p, &estado, &ahora);
+            } else {
+                // El aviso del modo copiar ocupa la barra solo mientras dura.
+                let aviso = modelo.aviso.clone();
+                if let Some(texto) = ventanas.estado(&mut modelo) {
+                    modelo.aviso = texto;
+                }
+                dibujar(
+                    &mut lienzo,
+                    &mut modelo,
+                    &mut letra,
+                    &mut ventanas,
+                    &estado,
+                    &ahora,
+                );
+                modelo.aviso = aviso;
             }
-            dibujar(&mut lienzo, &mut modelo, &mut letra, &mut ventanas, &ahora);
-            modelo.aviso = aviso;
             pantalla.mostrar(&lienzo)?;
-            ultima_hora = ahora;
+            ultima_hora = ahora.hora;
             pintar = false;
         }
         let mut espera: Vec<libc::pollfd> = entradas
@@ -149,6 +231,23 @@ fn correr() -> io::Result<()> {
             for (codigo, valor) in leer_teclas(f) {
                 let combinacion = teclas.evento(codigo, valor);
                 if valor == 0 {
+                    continue;
+                }
+                // Con la pantalla cerrada no hay atajos: solo la contraseña.
+                if let Some(b) = &mut cerrado {
+                    let mut abre = false;
+                    // Un atajo no escribe nada en la contraseña.
+                    if !combinacion.is_some_and(|c| c.starts_with("Mod4+")) {
+                        for (tecla, m) in teclas.escribir(codigo) {
+                            if !m.control && !m.alt {
+                                abre |= b.tecla(tecla, Instant::now());
+                            }
+                        }
+                    }
+                    if abre {
+                        cerrado = None;
+                    }
+                    pintar = true;
                     continue;
                 }
                 if let Some(c) = &combinacion {
@@ -182,6 +281,13 @@ fn correr() -> io::Result<()> {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--clave") {
+        if let Err(e) = crear_clave() {
+            eprintln!("escritorio: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let es_init = std::process::id() == 1;
     if es_init {
         preparar_como_init();

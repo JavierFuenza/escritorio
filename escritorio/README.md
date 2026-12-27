@@ -14,6 +14,24 @@ El escritorio, con una terminal (`../terminal`) en cada ventana.
 El teclado es latinoamericano; con `murta.teclado=us` en la línea del kernel,
 estadounidense.
 
+## Contraseña
+
+Si existe `/etc/murta/clave`, el escritorio parte cerrado y no atiende atajos
+hasta que se escribe la contraseña. El archivo guarda un resumen argon2id:
+
+```sh
+escritorio --clave > /etc/murta/clave   # lee la contraseña de la entrada
+```
+
+Todavía no cierra al volver de la suspensión ni descifra los datos.
+
+## Barra
+
+La batería sale de `/sys`. La red se lee de `/run/murta/red` (formato de
+`estado_red`, en el repositorio `sistema`) y el servidor de
+`/run/murta/servidor` (ver `src/estado.rs`). Hoy ningún servicio escribe esos
+dos archivos.
+
 Necesita DRM/KMS (`/dev/dri/card0`) y permiso para leer `/dev/input`.
 
 ```sh
