@@ -1,15 +1,22 @@
 //! Dibuja el escritorio en una imagen en memoria, un `u32` por punto (0x00RRGGBB).
 
+use crate::barra::{self, Reloj};
+use crate::estado::Estado;
 use crate::modelo::{Modelo, BARRA};
 use arbol::Rect;
 use config::Color;
 use terminal::letra::Letra;
 use terminal::pintura::{texto, Zona};
 
-const FONDO: u32 = 0x07_14_0c;
-const FRUTO: u32 = 0x4b_e3_7a;
-const HOJA: u32 = 0x2f_9e_55;
-const APAGADO: u32 = 0x1c_3a_28;
+pub(crate) const FONDO: u32 = 0x07_14_0c;
+pub(crate) const FRUTO: u32 = 0x4b_e3_7a;
+pub(crate) const HOJA: u32 = 0x2f_9e_55;
+/// La barra y el borde de las ventanas sin foco.
+pub(crate) const FRANJA: u32 = 0x1c_3a_28;
+pub(crate) const TEXTO: u32 = 0xc9_ec_d2;
+pub(crate) const TENUE: u32 = 0x52_70_5e;
+pub(crate) const AVISO: u32 = 0xd9_c3_6a;
+pub(crate) const MAL: u32 = 0xe8_66_71;
 
 pub struct Lienzo {
     pub ancho: u32,
@@ -83,7 +90,7 @@ fn ventana(
     let marco = match (&m.config.color_foco, con_foco) {
         (Some(c), true) => rgb(&c[0]),
         (None, true) => FRUTO,
-        (_, false) => APAGADO,
+        (_, false) => FRANJA,
     };
     l.rellenar(r, FONDO);
     l.borde(r, m.config.borde.max(1), marco);
@@ -106,24 +113,13 @@ pub fn dibujar(
     m: &mut Modelo,
     letra: &mut Letra,
     contenido: &mut dyn Contenido,
-    hora: &str,
+    estado: &Estado,
+    reloj: &Reloj,
 ) {
     let posiciones = m.posiciones();
     l.rellenar(Rect { x: 0, y: 0, ancho: l.ancho, alto: l.alto }, FONDO);
 
-    // Barra: escritorios, aviso y hora.
-    l.rellenar(Rect { x: 0, y: 0, ancho: l.ancho, alto: BARRA }, APAGADO);
-    let actual = m.escritorios.actual();
-    let mut x = 4;
-    for n in m.escritorios.ocupados() {
-        if n == actual {
-            l.rellenar(Rect { x, y: 0, ancho: 24, alto: BARRA }, FRUTO);
-        }
-        l.texto(letra, x + 8, 1, l.ancho, &n.to_string(), if n == actual { FONDO } else { FRUTO });
-        x += 28;
-    }
-    l.texto(letra, x + 16, 1, l.ancho.saturating_sub(64), &m.aviso, FRUTO);
-    l.texto(letra, l.ancho.saturating_sub(58), 1, l.ancho, hora, FRUTO);
+    barra::dibujar(l, m, letra, estado, reloj);
 
     let arbol = m.escritorios.arbol();
     let foco = arbol.foco();

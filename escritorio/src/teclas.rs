@@ -62,6 +62,10 @@ impl Teclas {
         None
     }
 
+    pub fn bloqueo_de_mayusculas(&self) -> bool {
+        self.mayusculas
+    }
+
     /// Lo que escribe una tecla que no fue un atajo. Puede ser nada (una tilde
     /// que espera su letra) o dos cosas (la tilde sola y el carácter).
     pub fn escribir(&mut self, codigo: u16) -> Vec<(Tecla, Modificadores)> {

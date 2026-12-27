@@ -5,8 +5,11 @@ edition = "2021"
 rust-version = "1.82"
 
 [dependencies]
+argon2 = "0.5"
 arbol = { version = "0.1.0", path = "../arbol" }
 config = { version = "0.1.0", path = "../config" }
+# Formato del estado de la red; viene del repositorio del sistema.
+estado_red = { git = "https://github.com/JavierFuenza/sistema", rev = "03a5b7cee0a419b1ef9d016ae8a1dae63c1c23ed" }
 drm = "0.14"
 libc = "0.2.192"
 rapida = { version = "0.1.0", path = "../rapida" }
