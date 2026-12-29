@@ -33,7 +33,7 @@ Salió de revisar estos specs entre sí. Ninguno lo cubre todavía.
 - Usar los pesos de 6.06 al calcular posiciones (`Arbol::posiciones` hoy reparte en partes iguales).
 - Títulos de todas las pestañas y del apilado.
 - Terminal: selección con el panel táctil, contraseña al volver de la suspensión.
-- Los servicios que escriben el estado de la red y del servidor para la barra.
+- Que el sistema arranque `murta-red` y `murta-servidor` antes del escritorio.
 - Guardar los pesos de cada grupo en el árbol, y el modo para cambiar tamaños.
 - Pantalla completa.
 - Enfocar el grupo que contiene la ventana.

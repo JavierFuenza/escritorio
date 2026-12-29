@@ -29,8 +29,8 @@ Todavía no cierra al volver de la suspensión ni descifra los datos.
 
 La batería sale de `/sys`. La red se lee de `/run/murta/red` (formato de
 `estado_red`, en el repositorio `sistema`) y el servidor de
-`/run/murta/servidor` (ver `src/estado.rs`). Hoy ningún servicio escribe esos
-dos archivos.
+`/run/murta/servidor` (ver `src/estado.rs`). Los escriben `murta-red` (`sistema`)
+y `murta-servidor` (`panel-proxmox`).
 
 Necesita DRM/KMS (`/dev/dri/card0`) y permiso para leer `/dev/input`.
 
